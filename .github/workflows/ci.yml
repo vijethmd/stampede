@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: stampede
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Start Redpanda (Kafka)
+        run: |
+          docker run -d --name redpanda -p 9092:9092 redpandadata/redpanda:v24.2.7 \
+            redpanda start --overprovisioned --smp 1 --memory 512M --reserve-memory 0M \
+            --node-id 0 --check=false \
+            --kafka-addr 0.0.0.0:9092 --advertise-kafka-addr localhost:9092
+          for i in $(seq 1 30); do
+            docker exec redpanda rpk cluster health | grep -q 'Healthy:.*true' && break
+            sleep 2
+          done
+
+      - name: Create service databases
+        run: |
+          docker exec $(docker ps -q -f ancestor=postgres:16-alpine) \
+            psql -U postgres -c 'CREATE DATABASE catalog' -c 'CREATE DATABASE orders'
+
+      - run: npm ci
+
+      - name: Unit tests (cache + inventory Lua + rate limiter)
+        run: npm test
+
+      - name: Dashboard build
+        run: npm run build -w dashboard
+
+      - name: Start the 7-service stack
+        run: |
+          node scripts/stack.js &
+          sleep 25
+
+      - name: Flash sale - 600 buyers, 100 units, audit for oversell
+        run: node scripts/flashsale.js --buyers 600 --stock 100 --concurrency 150
+
+      - name: Cache stampede - 400 concurrent cold reads
+        run: node scripts/stampede.js --concurrency 400

@@ -1,0 +1,10 @@
+{
+  "name": "@stampede/orders",
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@stampede/lib": "*",
+    "express": "^4.21.0",
+    "pg": "^8.13.0"
+  }
+}

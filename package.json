@@ -1,0 +1,26 @@
+{
+  "name": "stampede",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Flash-sale commerce platform: event-driven microservices on Kafka with a Redis caching layer built for stampedes",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "dashboard"
+  ],
+  "scripts": {
+    "gateway": "node services/gateway/src/index.js",
+    "catalog": "node services/catalog/src/index.js",
+    "inventory": "node services/inventory/src/index.js",
+    "orders": "node services/orders/src/index.js",
+    "payments": "node services/payments/src/index.js",
+    "notifications": "node services/notifications/src/index.js",
+    "analytics": "node services/analytics/src/index.js",
+    "stack": "node scripts/stack.js",
+    "build": "npm run build -w dashboard",
+    "test": "node --test packages/lib/test/*.test.js",
+    "flashsale": "node scripts/flashsale.js",
+    "stampede": "node scripts/stampede.js"
+  }
+}

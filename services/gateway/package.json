@@ -1,0 +1,10 @@
+{
+  "name": "@stampede/gateway",
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@stampede/lib": "*",
+    "cors": "^2.8.5",
+    "express": "^4.21.0"
+  }
+}

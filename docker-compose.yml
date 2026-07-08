@@ -1,0 +1,132 @@
+services:
+  redpanda:
+    image: redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=512M
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=INTERNAL://0.0.0.0:29092,OUTSIDE://0.0.0.0:9092
+      - --advertise-kafka-addr=INTERNAL://redpanda:29092,OUTSIDE://localhost:9092
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: stampede
+    volumes:
+      - ./infra/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  gateway:
+    build: .
+    command: node services/gateway/src/index.js
+    ports:
+      - "4700:4700"
+    environment: &env
+      KAFKA_BROKERS: redpanda:29092
+      REDIS_URL: redis://redis:6379
+      CATALOG_URL: http://catalog:4711
+      INVENTORY_URL: http://inventory:4712
+      ORDERS_URL: http://orders:4714
+      NOTIFICATIONS_URL: http://notifications:4715
+      ANALYTICS_URL: http://analytics:4716
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  catalog:
+    build: .
+    command: node services/catalog/src/index.js
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://postgres:stampede@postgres:5432/catalog
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  inventory:
+    build: .
+    command: node services/inventory/src/index.js
+    environment: *env
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  orders:
+    build: .
+    command: node services/orders/src/index.js
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://postgres:stampede@postgres:5432/orders
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  payments:
+    build: .
+    command: node services/payments/src/index.js
+    environment:
+      <<: *env
+      PAYMENT_FAIL_RATE: "0.15"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  notifications:
+    build: .
+    command: node services/notifications/src/index.js
+    environment: *env
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # scale consumers and watch Kafka rebalance partitions:
+  #   docker compose up -d --scale analytics=3
+  analytics:
+    build: .
+    command: node services/analytics/src/index.js
+    environment: *env
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

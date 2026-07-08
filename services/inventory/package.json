@@ -1,0 +1,9 @@
+{
+  "name": "@stampede/inventory",
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@stampede/lib": "*",
+    "express": "^4.21.0"
+  }
+}

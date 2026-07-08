@@ -1,0 +1,5 @@
+node_modules/
+dashboard/dist/
+*.log
+.env
+.DS_Store

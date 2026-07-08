@@ -1,5 +1,7 @@
 # Stampede
 
+[![ci](https://github.com/vijethmd/stampede/actions/workflows/ci.yml/badge.svg)](https://github.com/vijethmd/stampede/actions/workflows/ci.yml)
+
 A flash-sale commerce platform built as event-driven microservices: seven
 services choreographing an order saga over **Kafka**, with a **Redis**
 caching layer engineered for the thing the project is named after — the
